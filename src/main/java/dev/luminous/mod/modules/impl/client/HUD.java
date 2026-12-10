@@ -377,6 +377,10 @@ public class HUD extends Module {
       }
 
       public void draw(GuiGraphics context) {
+         if (HudLayoutModule.INSTANCE != null && HudLayoutModule.INSTANCE.isOn()) {
+             HudLayoutModule.Pos pos = HudLayoutModule.INSTANCE.getPos("hud_info", 4, 4);
+             drawContext.pose().pushMatrix(); 
+         }
          if (this.currentX > 0.0 || this.isOn) {
             this.currentX = this.animation
                .get(
