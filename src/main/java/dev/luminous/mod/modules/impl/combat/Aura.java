@@ -213,6 +213,14 @@ public class Aura extends Module {
 
    @EventListener
    public void onPacket(PacketEvent.Send event) {
+      if (SpearAura.INSTANCE != null && SpearAura.INSTANCE.isOn()) {
+      Entity target = SpearAura.INSTANCE.getCurrentTarget();
+      if (target != null && !SpearAura.INSTANCE.shouldAttack(target)) {
+          event.cancel();
+          return;
+      }
+    SpearAura.INSTANCE.recordAttack();
+}
       if (this.reset.getValue()) {
          Packet<?> packet = event.getPacket();
          if (packet instanceof ServerboundSwingPacket
