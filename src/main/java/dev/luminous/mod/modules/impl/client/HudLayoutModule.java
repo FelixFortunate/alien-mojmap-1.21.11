@@ -11,9 +11,11 @@ public class HudLayoutModule extends Module {
 
     public record Pos(int x, int y) {}
 
-    public final BooleanSetting independentDrag = add(new BooleanSetting("IndependentDrag", true));
-    public final BooleanSetting snapToGrid = add(new BooleanSetting("SnapGrid", true));
-    public final SliderSetting gridSize = add(new SliderSetting("GridSize", 4.0, 1.0, 16.0, 1.0));
+    public final SliderSetting infoX = this.add(new SliderSetting("InfoX", 4.0, 0.0, 1920.0, 1.0));
+    public final SliderSetting infoY = this.add(new SliderSetting("InfoY", 4.0, 0.0, 1080.0, 1.0));
+    public final BooleanSetting independentDrag = this.add(new BooleanSetting("IndependentDrag", true));
+    public final BooleanSetting snapToGrid = this.add(new BooleanSetting("SnapGrid", true));
+    public final SliderSetting gridSize = this.add(new SliderSetting("GridSize", 4.0, 1.0, 16.0, 1.0));
 
     private final Map<String, Pos> widgetPos = new ConcurrentHashMap<>();
     private String activeDragId = null;
@@ -29,6 +31,11 @@ public class HudLayoutModule extends Module {
     }
 
     public Pos getPos(String id, int defaultX, int defaultY) {
+        if ("hud_info".equals(id)) {
+            int x = (int) Math.round(infoX.getValue());
+            int y = (int) Math.round(infoY.getValue());
+            return new Pos(x, y);
+        }
         return widgetPos.computeIfAbsent(id, k -> new Pos(defaultX, defaultY));
     }
 
@@ -55,6 +62,10 @@ public class HudLayoutModule extends Module {
             y = Math.round((float) y / step) * step;
         }
         widgetPos.put(id, new Pos(x, y));
+        if ("hud_info".equals(id)) {
+            infoX.setValue(x);
+            infoY.setValue(y);
+        }
     }
 
     public void endDrag(String id) {
