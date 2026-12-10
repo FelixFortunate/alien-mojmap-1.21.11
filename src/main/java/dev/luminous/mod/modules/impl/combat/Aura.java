@@ -250,6 +250,9 @@ public class Aura extends Module {
    }
 
    private void doAura() {
+      if (SpearFix.INSTANCE != null && !SpearFix.INSTANCE.allowAction(mc.player.getMainHandItem())) {
+        return;
+      }
       if (this.check()) {
          if (this.rotate.getValue()) {
             Vec3 hitVec = this.getAttackVec(target);
