@@ -377,78 +377,87 @@ public class HUD extends Module {
       }
 
       public void draw(GuiGraphics context) {
+         boolean pushedLayout = false;
          if (HudLayoutModule.INSTANCE != null && HudLayoutModule.INSTANCE.isOn()) {
-             HudLayoutModule.Pos pos = HudLayoutModule.INSTANCE.getPos("hud_info", 4, 4);
-             drawContext.pose().pushMatrix(); 
+            HudLayoutModule.Pos pos = HudLayoutModule.INSTANCE.getPos("hud_info", 4, 4);
+            context.pose().pushMatrix();
+            context.pose().translate((float)(pos.x() - 4), (float)(pos.y() - 4));
+            pushedLayout = true;
          }
-         if (this.currentX > 0.0 || this.isOn) {
-            this.currentX = this.animation
-               .get(
-                  this.isOn ? HUD.this.getWidth(this.string) + 1 : 0.0,
-                  this.isOn ? HUD.this.enableLength.getValueInt() : HUD.this.disableLength.getValueInt(),
-                  HUD.this.easing.getValue()
-               );
-            double width = this.currentX + HUD.this.xOffset.getValueFloat();
-            double fade = this.fadeAnimation.get(this.isOn ? 1.0 : 0.0, HUD.this.fadeLength.getValueInt(), HUD.this.easing.getValue());
-            if (fade > 0.04) {
-               counter = counter + (fromUp ? fade : -fade);
-               int c = ColorUtil.injectAlpha(HUD.this.getColor(counter), (int)(HUD.this.color.getValue().getAlpha() * fade));
-               if (HUD.this.blur.getValue()) {
-                  Alien.BLUR
-                     .applyBlur(
-                        (float)(HUD.this.radius.getValue() * fade),
+         try {
+            if (this.currentX > 0.0 || this.isOn) {
+               this.currentX = this.animation
+                  .get(
+                     this.isOn ? HUD.this.getWidth(this.string) + 1 : 0.0,
+                     this.isOn ? HUD.this.enableLength.getValueInt() : HUD.this.disableLength.getValueInt(),
+                     HUD.this.easing.getValue()
+                  );
+               double width = this.currentX + HUD.this.xOffset.getValueFloat();
+               double fade = this.fadeAnimation.get(this.isOn ? 1.0 : 0.0, HUD.this.fadeLength.getValueInt(), HUD.this.easing.getValue());
+               if (fade > 0.04) {
+                  counter = counter + (fromUp ? fade : -fade);
+                  int c = ColorUtil.injectAlpha(HUD.this.getColor(counter), (int)(HUD.this.color.getValue().getAlpha() * fade));
+                  if (HUD.this.blur.getValue()) {
+                     Alien.BLUR
+                        .applyBlur(
+                           (float)(HUD.this.radius.getValue() * fade),
+                           (float)(windowWidth - width - HUD.this.width.getValueFloat() / 2.0F),
+                           (float)currentY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
+                           (float)width + HUD.this.width.getValueFloat() - HUD.this.xOffset.getValueFloat(),
+                           (float)fontHeight + HUD.this.interval.getValueFloat()
+                        );
+                  }
+
+                  if (HUD.this.backGround.getValue()) {
+                     Render2DUtil.drawRect(
+                        context.pose(),
                         (float)(windowWidth - width - HUD.this.width.getValueFloat() / 2.0F),
                         (float)currentY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
                         (float)width + HUD.this.width.getValueFloat() - HUD.this.xOffset.getValueFloat(),
-                        (float)fontHeight + HUD.this.interval.getValueFloat()
+                        (float)fontHeight + HUD.this.interval.getValueFloat(),
+                        ColorUtil.injectAlpha(
+                           HUD.this.bgColor.sync ? c : HUD.this.bgColor.getValue().getRGB(), (int)(HUD.this.bgColor.getValue().getAlpha() * fade)
+                        )
                      );
-               }
+                  }
 
-               if (HUD.this.backGround.getValue()) {
-                  Render2DUtil.drawRect(
-                     context.pose(),
-                     (float)(windowWidth - width - HUD.this.width.getValueFloat() / 2.0F),
-                     (float)currentY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
-                     (float)width + HUD.this.width.getValueFloat() - HUD.this.xOffset.getValueFloat(),
-                     (float)fontHeight + HUD.this.interval.getValueFloat(),
-                     ColorUtil.injectAlpha(
-                        HUD.this.bgColor.sync ? c : HUD.this.bgColor.getValue().getRGB(), (int)(HUD.this.bgColor.getValue().getAlpha() * fade)
-                     )
+                  if (HUD.this.glow.booleanValue) {
+                     Render2DUtil.drawGlow(
+                        context.pose(),
+                        (float)(windowWidth - width - HUD.this.width.getValueFloat() / 2.0F),
+                        (float)currentY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
+                        (float)width + HUD.this.width.getValueFloat() - HUD.this.xOffset.getValueFloat(),
+                        (float)fontHeight + HUD.this.interval.getValueFloat(),
+                        ColorUtil.injectAlpha(HUD.this.glow.sync ? c : HUD.this.glow.getValue().getRGB(), (int)(HUD.this.glow.getValue().getAlpha() * fade))
+                     );
+                  }
+
+                  TextUtil.drawString(
+                     context,
+                     this.string,
+                     windowWidth - width,
+                     currentY + HUD.this.textOffset.getValueFloat(),
+                     c,
+                     HUD.this.font.getValue(),
+                     HUD.this.shadow.getValue()
                   );
-               }
+                  if (HUD.this.rect.booleanValue) {
+                     Render2DUtil.drawRect(
+                        context.pose(),
+                        windowWidth + HUD.this.width.getValueFloat() / 2.0F - HUD.this.xOffset.getValueFloat(),
+                        (float)currentY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
+                        1.0F,
+                        (float)fontHeight + HUD.this.interval.getValueFloat(),
+                        HUD.this.rect.sync ? c : ColorUtil.injectAlpha(HUD.this.rect.getValue(), (int)(HUD.this.rect.getValue().getAlpha() * fade)).getRGB()
+                     );
+                  }
 
-               if (HUD.this.glow.booleanValue) {
-                  Render2DUtil.drawGlow(
-                     context.pose(),
-                     (float)(windowWidth - width - HUD.this.width.getValueFloat() / 2.0F),
-                     (float)currentY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
-                     (float)width + HUD.this.width.getValueFloat() - HUD.this.xOffset.getValueFloat(),
-                     (float)fontHeight + HUD.this.interval.getValueFloat(),
-                     ColorUtil.injectAlpha(HUD.this.glow.sync ? c : HUD.this.glow.getValue().getRGB(), (int)(HUD.this.glow.getValue().getAlpha() * fade))
-                  );
+                  currentY = currentY + (fromUp ? (fontHeight + HUD.this.interval.getValue()) * fade : -(fontHeight + HUD.this.interval.getValue()) * fade);
                }
-
-               TextUtil.drawString(
-                  context,
-                  this.string,
-                  windowWidth - width,
-                  currentY + HUD.this.textOffset.getValueFloat(),
-                  c,
-                  HUD.this.font.getValue(),
-                  HUD.this.shadow.getValue()
-               );
-               if (HUD.this.rect.booleanValue) {
-                  Render2DUtil.drawRect(
-                     context.pose(),
-                     windowWidth + HUD.this.width.getValueFloat() / 2.0F - HUD.this.xOffset.getValueFloat(),
-                     (float)currentY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
-                     1.0F,
-                     (float)fontHeight + HUD.this.interval.getValueFloat(),
-                     HUD.this.rect.sync ? c : ColorUtil.injectAlpha(HUD.this.rect.getValue(), (int)(HUD.this.rect.getValue().getAlpha() * fade)).getRGB()
-                  );
-               }
-
-               currentY = currentY + (fromUp ? (fontHeight + HUD.this.interval.getValue()) * fade : -(fontHeight + HUD.this.interval.getValue()) * fade);
+            }
+         } finally {
+            if (pushedLayout) {
+               context.pose().popMatrix();
             }
          }
       }
