@@ -1,76 +1,100 @@
-package dev.luminous.mod.modules.impl.client;
+package dev.luminous.mod.gui;
 
-import dev.luminous.mod.modules.Module;
-import dev.luminous.mod.modules.settings.impl.BooleanSetting;
-import dev.luminous.mod.modules.settings.impl.SliderSetting;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import dev.luminous.mod.modules.impl.client.HudLayoutModule;
+import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
-public class HudLayoutModule extends Module {
-    public static HudLayoutModule INSTANCE;
+public class HudEditorScreen extends Screen {
+    public record HudBox(String id, String label, int defaultX, int defaultY, int width, int height) {}
 
-    public record Pos(int x, int y) {}
+    private static final List<HudBox> BOXES = List.of(
+        new HudBox("hud_info", "Info List", 4, 4, 140, 88),
+        new HudBox("hud_armor", "Armor", 4, 100, 120, 24),
+        new HudBox("hud_coords", "Coords", 4, 132, 150, 18),
+        new HudBox("hud_watermark", "Watermark", 4, 158, 120, 18)
+    );
 
-    public final SliderSetting infoX = this.add(new SliderSetting("InfoX", 4.0, 0.0, 1920.0, 1.0));
-    public final SliderSetting infoY = this.add(new SliderSetting("InfoY", 4.0, 0.0, 1080.0, 1.0));
-    public final BooleanSetting independentDrag = this.add(new BooleanSetting("IndependentDrag", true));
-    public final BooleanSetting snapToGrid = this.add(new BooleanSetting("SnapGrid", true));
-    public final SliderSetting gridSize = this.add(new SliderSetting("GridSize", 4.0, 1.0, 16.0, 1.0));
+    private String draggingId = null;
+    private int dragOffsetX = 0;
+    private int dragOffsetY = 0;
 
-    private final Map<String, Pos> widgetPos = new ConcurrentHashMap<>();
-    private String activeDragId = null;
-
-    public HudLayoutModule() {
-        super("HudLayout", Category.Client);
-        INSTANCE = this;
+    public HudEditorScreen() {
+        super(Component.literal("HUD Editor"));
     }
 
     @Override
-    public void onDisable() {
-        activeDragId = null;
+    public boolean isPauseScreen() {
+        return false;
     }
 
-    public Pos getPos(String id, int defaultX, int defaultY) {
-        if ("hud_info".equals(id)) {
-            int x = (int) Math.round(infoX.getValue());
-            int y = (int) Math.round(infoY.getValue());
-            return new Pos(x, y);
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        graphics.fill(0, 0, this.width, this.height, 0x55000000);
+        HudLayoutModule layout = HudLayoutModule.INSTANCE;
+
+        for (HudBox box : BOXES) {
+            HudLayoutModule.Pos pos = layout != null
+                ? layout.getPos(box.id(), box.defaultX(), box.defaultY())
+                : new HudLayoutModule.Pos(box.defaultX(), box.defaultY());
+
+            boolean active = box.id().equals(this.draggingId);
+            int bg = active ? 0x993B82F6 : 0x66111827;
+            int border = active ? 0xFFFFFFFF : 0xAA60A5FA;
+
+            graphics.fill(pos.x(), pos.y(), pos.x() + box.width(), pos.y() + box.height(), bg);
+            graphics.renderOutline(pos.x(), pos.y(), box.width(), box.height(), border);
+            graphics.drawString(this.font, box.label(), pos.x() + 4, pos.y() + 4, 0xFFFFFFFF, true);
         }
-        return widgetPos.computeIfAbsent(id, k -> new Pos(defaultX, defaultY));
+
+        super.render(graphics, mouseX, mouseY, partialTick);
     }
 
-    public boolean beginDrag(String id) {
-        if (!isOn() || !independentDrag.getValue()) {
-            return false;
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            HudLayoutModule layout = HudLayoutModule.INSTANCE;
+            for (int i = BOXES.size() - 1; i >= 0; i--) {
+                HudBox box = BOXES.get(i);
+                HudLayoutModule.Pos pos = layout != null
+                    ? layout.getPos(box.id(), box.defaultX(), box.defaultY())
+                    : new HudLayoutModule.Pos(box.defaultX(), box.defaultY());
+                if (mouseX >= pos.x() && mouseX <= pos.x() + box.width()
+                    && mouseY >= pos.y() && mouseY <= pos.y() + box.height()) {
+                    this.draggingId = box.id();
+                    this.dragOffsetX = (int) mouseX - pos.x();
+                    this.dragOffsetY = (int) mouseY - pos.y();
+                    if (layout != null) {
+                        layout.beginDrag(box.id());
+                    }
+                    return true;
+                }
+            }
         }
-        if (activeDragId != null && !activeDragId.equals(id)) {
-            return false;
-        }
-        activeDragId = id;
-        return true;
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    public void updateDrag(String id, int rawX, int rawY) {
-        if (!id.equals(activeDragId)) {
-            return;
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.draggingId != null && button == 0 && HudLayoutModule.INSTANCE != null) {
+            int targetX = (int) mouseX - this.dragOffsetX;
+            int targetY = (int) mouseY - this.dragOffsetY;
+            HudLayoutModule.INSTANCE.updateDrag(this.draggingId, targetX, targetY);
+            return true;
         }
-        int x = Math.max(0, rawX);
-        int y = Math.max(0, rawY);
-        if (snapToGrid.getValue()) {
-            int step = Math.max(1, (int) Math.round(gridSize.getValue()));
-            x = Math.round((float) x / step) * step;
-            y = Math.round((float) y / step) * step;
-        }
-        widgetPos.put(id, new Pos(x, y));
-        if ("hud_info".equals(id)) {
-            infoX.setValue(x);
-            infoY.setValue(y);
-        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
-    public void endDrag(String id) {
-        if (id.equals(activeDragId)) {
-            activeDragId = null;
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.draggingId != null && button == 0) {
+            if (HudLayoutModule.INSTANCE != null) {
+                HudLayoutModule.INSTANCE.endDrag(this.draggingId);
+            }
+            this.draggingId = null;
+            return true;
         }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 }
