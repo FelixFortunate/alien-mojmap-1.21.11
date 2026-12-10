@@ -28,21 +28,18 @@ import dev.luminous.mod.modules.settings.impl.ColorSetting;
 import dev.luminous.mod.modules.settings.impl.EnumSetting;
 import dev.luminous.mod.modules.settings.impl.SliderSetting;
 import java.awt.Color;
-import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
-import net.minecraft.network.protocol.game.ServerboundInteractPacket.ActionType;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -187,6 +184,9 @@ public class Aura extends Module {
 
    @EventListener
    public void onTick(ClientTickEvent event) {
+      if (SpearAura.INSTANCE != null) {
+         SpearAura.INSTANCE.tickCooldown();
+      }
       if (!nullCheck()) {
          if ((!this.timing.is(Timing.Pre) || !event.isPost()) && (!this.timing.is(Timing.Post) || !event.isPre())) {
             if (this.weaponOnly.getValue() && !EntityUtil.isHoldingWeapon(mc.player)) {
@@ -213,14 +213,23 @@ public class Aura extends Module {
 
    @EventListener
    public void onPacket(PacketEvent.Send event) {
-      if (event.getPacket() instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket packet
-            && SpearAura.INSTANCE != null && SpearAura.INSTANCE.isOn()) {
-          Entity target = SpearAura.INSTANCE.getCurrentTarget();
-          if (target != null && !SpearAura.INSTANCE.shouldAttack(target)) {
-              event.cancel();
-              return;
-          }
-          SpearAura.INSTANCE.recordAttack();
+      if (mc.player == null || !(event.getPacket() instanceof ServerboundInteractPacket)) {
+         return;
+      }
+      if (!SpearAura.isSpear(mc.player.getMainHandItem())) {
+         return;
+      }
+      if (SpearFix.INSTANCE != null && SpearFix.INSTANCE.isOn() && !SpearFix.INSTANCE.allowAction(mc.player.getMainHandItem())) {
+         event.cancel();
+         return;
+      }
+      if (SpearAura.INSTANCE != null && SpearAura.INSTANCE.isOn()) {
+         Entity current = SpearAura.INSTANCE.getCurrentTarget();
+         if (current != null && !SpearAura.INSTANCE.shouldAttack(current)) {
+            event.cancel();
+            return;
+         }
+         SpearAura.INSTANCE.recordAttack();
       }
    }
 
@@ -252,8 +261,13 @@ public class Aura extends Module {
    }
 
    private void doAura() {
-      if (SpearFix.INSTANCE != null && !SpearFix.INSTANCE.allowAction(mc.player.getMainHandItem())) {
-        return;
+      if (mc.player != null && SpearAura.isSpear(mc.player.getMainHandItem())) {
+         if (SpearFix.INSTANCE != null && SpearFix.INSTANCE.isOn() && !SpearFix.INSTANCE.allowAction(mc.player.getMainHandItem())) {
+            return;
+         }
+         if (SpearAura.INSTANCE != null && SpearAura.INSTANCE.isOn() && !SpearAura.INSTANCE.shouldAttack(target)) {
+            return;
+         }
       }
       if (this.check()) {
          if (this.rotate.getValue()) {
