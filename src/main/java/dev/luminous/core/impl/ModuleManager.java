@@ -165,6 +165,9 @@ public class ModuleManager implements Wrapper {
       }
 
       this.addModule(new AutoKit());
+      this.addModule(new SpearAura());
+      this.addModule(new SpearFix());
+      this.addModule(new HudLayoutModule());
       this.addModule(new Bot());
       this.addModule(new Fonts());
       this.addModule(new NoTerrainScreen());
