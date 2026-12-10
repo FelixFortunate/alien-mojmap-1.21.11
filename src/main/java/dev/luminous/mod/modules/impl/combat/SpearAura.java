@@ -11,11 +11,11 @@ import net.minecraft.world.item.ItemStack;
 public class SpearAura extends Module {
     public static SpearAura INSTANCE;
 
-    public final SliderSetting range = add(new SliderSetting("Range", 3.5, 1.0, 6.0, 0.1));
-    public final SliderSetting cooldownTicks = add(new SliderSetting("Cooldown", 6.0, 0.0, 20.0, 1.0));
-    public final BooleanSetting requireSpear = add(new BooleanSetting("RequireSpear", true));
-    public final BooleanSetting withCriticals = add(new BooleanSetting("WithCriticals", true));
-    public final BooleanSetting autoSwap = add(new BooleanSetting("AutoSwap", false));
+    public final SliderSetting range = this.add(new SliderSetting("Range", 3.5, 1.0, 6.0, 0.1));
+    public final SliderSetting cooldownTicks = this.add(new SliderSetting("Cooldown", 6.0, 0.0, 20.0, 1.0));
+    public final BooleanSetting requireSpear = this.add(new BooleanSetting("RequireSpear", true));
+    public final BooleanSetting withCriticals = this.add(new BooleanSetting("WithCriticals", true));
+    public final BooleanSetting autoSwap = this.add(new BooleanSetting("AutoSwap", false));
 
     private int tickTimer = 0;
     private Entity currentTarget = null;
@@ -80,10 +80,6 @@ public class SpearAura extends Module {
     public static boolean isSpear(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return false;
-        }
-        return stack.getItem().toString().toLowerCase().contains("spear");
-    }
-}
         }
         return stack.getItem().toString().toLowerCase().contains("spear");
     }
