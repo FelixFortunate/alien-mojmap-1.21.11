@@ -37,11 +37,7 @@ public class SpearAura extends Module {
         currentTarget = null;
     }
 
-    @Override
-    public void onUpdate() {
-        if (mc.player == null || mc.level == null) {
-            return;
-        }
+    public void tickCooldown() {
         if (tickTimer > 0) {
             tickTimer--;
         }
@@ -84,6 +80,10 @@ public class SpearAura extends Module {
     public static boolean isSpear(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return false;
+        }
+        return stack.getItem().toString().toLowerCase().contains("spear");
+    }
+}
         }
         return stack.getItem().toString().toLowerCase().contains("spear");
     }
