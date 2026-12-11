@@ -212,7 +212,7 @@ public class HUD extends Module {
             wmX = HudLayoutModule.INSTANCE.getScreenX("watermark", 0.01F, 0.01F, sw, sh, wmW, wmH);
             wmY = HudLayoutModule.INSTANCE.getScreenY("watermark", 0.01F, 0.01F, sw, sh, wmW, wmH);
          }
-         if (this.pulse.booleanValue) {
+         if (this.pulse.booleanValue && this.colorMode.is(HUD.ColorMode.Pulse)) {
             TextUtil.drawStringPulse(
                guiGraphics, s, wmX, wmY, this.color.getValue(), this.pulse.getValue(), this.pulseSpeed.getValue(), this.pulseCounter.getValueInt(), this.font.getValue(), this.shadow.getValue()
             );
