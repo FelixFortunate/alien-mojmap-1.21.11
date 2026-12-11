@@ -1,5 +1,6 @@
 package dev.luminous.mod.gui;
 
+import dev.luminous.mod.modules.impl.client.HUD;
 import dev.luminous.mod.modules.impl.client.HudLayoutModule;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
@@ -12,9 +13,9 @@ public class HudEditorScreen extends Screen {
 
     private static final List<WidgetSpec> WIDGETS = List.of(
         new WidgetSpec("watermark", 0.01F, 0.02F),
-        new WidgetSpec("coords", 0.01F, 0.90F),
-        new WidgetSpec("hud_info", 0.80F, 0.02F),
-        new WidgetSpec("armor", 0.45F, 0.85F)
+        new WidgetSpec("coords", 0.01F, 0.92F),
+        new WidgetSpec("info_list", 0.80F, 0.02F),
+        new WidgetSpec("array_list", 0.80F, 0.65F)
     );
 
     private String draggingId = null;
@@ -39,7 +40,6 @@ public class HudEditorScreen extends Screen {
             return;
         }
 
-        // 拖动时绘制屏幕中线参考线
         if (draggingId != null) {
             int cx = this.width / 2;
             graphics.fill(cx, 0, cx + 1, this.height, 0x66FFFFFF);
@@ -47,8 +47,8 @@ public class HudEditorScreen extends Screen {
 
         for (WidgetSpec spec : WIDGETS) {
             String preview = getPreviewText(spec.id());
-            int w = Math.max(64, this.font.width(preview) + 10);
-            int h = spec.id().equals("hud_info") ? 48 : this.font.lineHeight + 8;
+            int w = getWidgetWidth(spec.id(), preview);
+            int h = getWidgetHeight(spec.id());
 
             int x = layout.getScreenX(spec.id(), this.width, spec.defaultRelX(), w);
             int y = layout.getScreenY(spec.id(), this.height, spec.defaultRelY(), h);
@@ -64,10 +64,14 @@ public class HudEditorScreen extends Screen {
             graphics.fill(x, y, x + 1, y + h, border);
             graphics.fill(x + w - 1, y, x + w, y + h, border);
 
-            if (spec.id().equals("hud_info")) {
+            if ("info_list".equals(spec.id())) {
+                graphics.drawString(this.font, "FPS 144", x + 5, y + 4, 0xFFFFFFFF, true);
+                graphics.drawString(this.font, "Ping 42ms", x + 5, y + 15, 0xFFCBD5E1, true);
+                graphics.drawString(this.font, "TPS 20.0", x + 5, y + 26, 0xFF94A3B8, true);
+            } else if ("array_list".equals(spec.id())) {
                 graphics.drawString(this.font, "Aura [Target]", x + 5, y + 4, 0xFFFFFFFF, true);
-                graphics.drawString(this.font, "Criticals [Strict]", x + 5, y + 16, 0xFFCBD5E1, true);
-                graphics.drawString(this.font, "SpearAura", x + 5, y + 28, 0xFF94A3B8, true);
+                graphics.drawString(this.font, "Criticals", x + 5, y + 15, 0xFFCBD5E1, true);
+                graphics.drawString(this.font, "SpearAura", x + 5, y + 26, 0xFF94A3B8, true);
             } else {
                 graphics.drawString(this.font, preview, x + 5, y + 4, 0xFFFFFFFF, true);
             }
@@ -76,19 +80,36 @@ public class HudEditorScreen extends Screen {
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
+    private int getWidgetWidth(String id, String preview) {
+        if ("info_list".equals(id) || "array_list".equals(id)) {
+            return 120;
+        }
+        return Math.max(64, this.font.width(preview) + 10);
+    }
+
+    private int getWidgetHeight(String id) {
+        if ("info_list".equals(id) || "array_list".equals(id)) {
+            return 42;
+        }
+        return this.font.lineHeight + 8;
+    }
+
     private String getPreviewText(String id) {
-        if (minecraft != null && minecraft.player != null && "coords".equals(id)) {
+        if ("watermark".equals(id)) {
+            if (HUD.INSTANCE != null) {
+                return HUD.INSTANCE.waterMarkString.getValue()
+                    .replaceAll("%version%", "1.21.11+build")
+                    .replaceAll("%hackname%", "Alien");
+            }
+            return "Alien 1.21.11+build";
+        }
+        if ("coords".equals(id) && minecraft != null && minecraft.player != null) {
             int px = (int) Math.floor(minecraft.player.getX());
             int py = (int) Math.floor(minecraft.player.getY());
             int pz = (int) Math.floor(minecraft.player.getZ());
             return "XYZ " + px + ", " + py + ", " + pz;
         }
-        return switch (id) {
-            case "watermark" -> "Alien 1.21.11";
-            case "armor" -> "Armor [363 | 492 | 528]";
-            case "hud_info" -> "Criticals [Strict]";
-            default -> "Coords 0, 64, 0";
-        };
+        return "XYZ 0, 64, 0";
     }
 
     @Override
@@ -100,8 +121,8 @@ public class HudEditorScreen extends Screen {
             for (int i = WIDGETS.size() - 1; i >= 0; i--) {
                 WidgetSpec spec = WIDGETS.get(i);
                 String preview = getPreviewText(spec.id());
-                int w = Math.max(64, this.font.width(preview) + 10);
-                int h = spec.id().equals("hud_info") ? 48 : this.font.lineHeight + 8;
+                int w = getWidgetWidth(spec.id(), preview);
+                int h = getWidgetHeight(spec.id());
                 int x = layout.getScreenX(spec.id(), this.width, spec.defaultRelX(), w);
                 int y = layout.getScreenY(spec.id(), this.height, spec.defaultRelY(), h);
                 if (mx >= x && mx <= x + w && my >= y && my <= y + h) {
