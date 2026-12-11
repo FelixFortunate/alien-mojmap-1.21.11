@@ -5,7 +5,6 @@ import dev.luminous.Alien;
 import dev.luminous.api.events.impl.Render2DEvent;
 import dev.luminous.api.events.impl.Render3DEvent;
 import dev.luminous.mod.modules.impl.combat.SpearAura;
-import dev.luminous.mod.modules.impl.combat.SpearFix;
 import dev.luminous.mod.modules.impl.client.HudLayoutModule;
 import dev.luminous.api.utils.Wrapper;
 import dev.luminous.api.utils.path.BaritoneUtil;
@@ -169,7 +168,6 @@ public class ModuleManager implements Wrapper {
 
       this.addModule(new AutoKit());
       this.addModule(new SpearAura());
-      this.addModule(new SpearFix());
       this.addModule(new HudLayoutModule());
       this.addModule(new Bot());
       this.addModule(new Fonts());
