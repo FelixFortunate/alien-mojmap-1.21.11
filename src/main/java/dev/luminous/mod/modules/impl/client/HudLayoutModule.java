@@ -29,7 +29,7 @@ public class HudLayoutModule extends Module {
 
    @Override
    public void onEnable() {
-      if (mc != null) {
+      if (mc != null && mc.mouseHandler != null && mc.getWindow() != null) {
          mc.setScreen(new HudEditorScreen());
       }
       this.disable();
