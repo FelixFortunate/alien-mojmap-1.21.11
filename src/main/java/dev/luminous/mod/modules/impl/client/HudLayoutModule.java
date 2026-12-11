@@ -19,6 +19,8 @@ public class HudLayoutModule extends Module {
     public static HudLayoutModule INSTANCE;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
+    public record Pos(int x, int y) {}
+
     public static final class WidgetState {
         public float relX;
         public float relY;
@@ -75,6 +77,17 @@ public class HudLayoutModule extends Module {
         return Math.max(0, Math.min(maxY, Math.round(state.relY * screenHeight)));
     }
 
+    public Pos getScreenPos(String id, int defaultX, int defaultY, int w, int h) {
+        if (mc == null) {
+            return new Pos(defaultX, defaultY);
+        }
+        int sw = Math.max(1, mc.getWindow().getGuiScaledWidth());
+        int sh = Math.max(1, mc.getWindow().getGuiScaledHeight());
+        float defRx = (float) defaultX / (float) sw;
+        float defRy = (float) defaultY / (float) sh;
+        return new Pos(getScreenX(id, sw, defRx, w), getScreenY(id, sh, defRy, h));
+    }
+
     public void beginDrag(String id) {
         activeDragId = id;
     }
@@ -92,7 +105,6 @@ public class HudLayoutModule extends Module {
         int clampedX = Math.max(0, Math.min(maxX, pixelX));
         int clampedY = Math.max(0, Math.min(maxY, pixelY));
 
-        // 靠近屏幕水平中心或左/右边距时吸附（阈值 5px）
         int centerX = (screenWidth - state.width) / 2;
         if (Math.abs(clampedX - centerX) <= 5) {
             clampedX = centerX;
@@ -117,14 +129,9 @@ public class HudLayoutModule extends Module {
         if (!isOn() || mc == null) {
             return false;
         }
-        int sw = mc.getWindow().getGuiScaledWidth();
-        int sh = mc.getWindow().getGuiScaledHeight();
-        float defRx = sw > 0 ? (float) defaultX / sw : 0.02F;
-        float defRy = sh > 0 ? (float) defaultY / sh : 0.02F;
-        int x = getScreenX(id, sw, defRx, w);
-        int y = getScreenY(id, sh, defRy, h);
+        Pos pos = getScreenPos(id, defaultX, defaultY, w, h);
         context.pose().pushMatrix();
-        context.pose().translate((float) (x - defaultX), (float) (y - defaultY));
+        context.pose().translate((float) (pos.x() - defaultX), (float) (pos.y() - defaultY));
         return true;
     }
 
