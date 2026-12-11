@@ -361,7 +361,7 @@ public class HUD extends Module {
          double interval = HUD.INSTANCE.interval.getValue();
 
          for (HUD.Info info : list) {
-            if (info.isOn || !info.fadeAnimation.fadeUtils.isEnd()) {
+            if (info.isOn || info.fadeAnimation.get(0.0, HUD.INSTANCE.fadeLength.getValueInt(), HUD.INSTANCE.easing.getValue()) > 0.01) {
                if (info.layoutId != null && HudLayoutModule.INSTANCE != null && info.string != null && !info.string.isEmpty()) {
                   int itemW = Math.max(20, HUD.INSTANCE.getWidth(info.string));
                   int itemH = Math.max(10, fontHeight);
