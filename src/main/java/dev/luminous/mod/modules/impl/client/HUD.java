@@ -25,6 +25,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Locale;
 import java.util.concurrent.Callable;
 import java.util.function.BooleanSupplier;
@@ -359,6 +361,7 @@ public class HUD extends Module {
          double y = fromUp ? HUD.INSTANCE.yOffset.getValue() : Wrapper.mc.getWindow().getGuiScaledHeight() - HUD.INSTANCE.yOffset.getValue();
          int fontHeight = HUD.INSTANCE.getFontHeight();
          double interval = HUD.INSTANCE.interval.getValue();
+         Map<String, Integer> layoutRows = new HashMap<>();
 
          for (HUD.Info info : list) {
             if (info.isOn || info.fadeAnimation.get(0.0, HUD.INSTANCE.fadeLength.getValueInt(), HUD.INSTANCE.easing.getValue()) > 0.01) {
@@ -367,6 +370,9 @@ public class HUD extends Module {
                   int itemH = Math.max(10, fontHeight);
                   int lx = HudLayoutModule.INSTANCE.getScreenX(info.layoutId, info.defRelX, info.defRelY, sw, sh, itemW, itemH);
                   int ly = HudLayoutModule.INSTANCE.getScreenY(info.layoutId, info.defRelX, info.defRelY, sw, sh, itemW, itemH);
+                  int row = layoutRows.getOrDefault(info.layoutId, 0);
+                  layoutRows.put(info.layoutId, row + 1);
+                  ly = Math.min(Math.max(0, ly + (int) Math.round(row * (fontHeight + interval))), Math.max(0, sh - itemH));
                   info.currentY = ly;
                   info.windowWidth = lx + itemW + HUD.INSTANCE.xOffset.getValueInt();
                   info.fontHeight = fontHeight;
