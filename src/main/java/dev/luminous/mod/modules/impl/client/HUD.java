@@ -78,8 +78,8 @@ public class HUD extends Module {
    public final BooleanSetting speed = this.add(new BooleanSetting("Speed", true, () -> this.page.is(HUD.Page.Element)));
    public final BooleanSetting brand = this.add(new BooleanSetting("Brand", false, () -> this.page.is(HUD.Page.Element)));
    public final BooleanSetting potions = this.add(new BooleanSetting("Potions", true, () -> this.page.is(HUD.Page.Element)));
-   public final BooleanSetting coords = this.add(new BooleanSetting("Coords", true, () -> this.page.is(HUD.Page.Element)).setParent());
-   public final BooleanSetting colorSync = this.add(new BooleanSetting("ColorSync", true, () -> this.page.is(HUD.Page.Element) && this.coords.isOpen()));
+   public final BooleanSetting coords = this.add(new BooleanSetting("Coords", true, () -> this.page.is(HUD.Page.Element)));
+   public final BooleanSetting colorSync = this.add(new BooleanSetting("ColorSync", true, () -> this.page.is(HUD.Page.Color)));
    public final ColorSetting color = this.add(new ColorSetting("Color", new Color(208, 0, 0), () -> this.page.is(HUD.Page.Color)));
    private final EnumSetting<HUD.ColorMode> colorMode = this.add(new EnumSetting<>("ColorMode", HUD.ColorMode.Pulse, () -> this.page.is(HUD.Page.Color)));
    private final SliderSetting rainbowSpeed = this.add(
@@ -95,17 +95,23 @@ public class HUD extends Module {
       new ColorSetting("SecondColor", new Color(255, 0, 0, 255), () -> this.page.is(HUD.Page.Color) && this.colorMode.getValue() == HUD.ColorMode.Pulse)
          .injectBoolean(true)
    );
-   private final SliderSetting pulseSpeed = this.add(new SliderSetting("PulseSpeed", 1.0, 0.0, 5.0, 0.1, () -> this.page.is(HUD.Page.Color)));
-   private final SliderSetting pulseCounter = this.add(new SliderSetting("Counter", 10, 1, 50, () -> this.page.is(HUD.Page.Color)));
+   private final SliderSetting pulseSpeed = this.add(
+      new SliderSetting("PulseSpeed", 1.0, 0.0, 5.0, 0.1, () -> this.page.is(HUD.Page.Color))
+   );
+   private final SliderSetting pulseCounter = this.add(
+      new SliderSetting("Counter", 10, 1, 50, () -> this.page.is(HUD.Page.Color))
+   );
    public final BooleanSetting blur = this.add(new BooleanSetting("Blur", false, () -> this.page.is(HUD.Page.Color)).setParent());
    public final SliderSetting radius = this.add(new SliderSetting("Radius", 10.0, 0.0, 100.0, () -> this.page.is(HUD.Page.Color) && this.blur.isOpen()));
    private final BooleanSetting backGround = this.add(new BooleanSetting("BackGround", false, () -> this.page.is(HUD.Page.Color)).setParent());
-   public final SliderSetting width = this.add(new SliderSetting("Width", 0.0, 0.0, 15.0, () -> this.page.is(HUD.Page.Color) && this.backGround.isOpen()));
+   public final SliderSetting width = this.add(
+      new SliderSetting("Width", 0.0, 0.0, 15.0, () -> this.page.is(HUD.Page.Color) && this.backGround.isOpen())
+   );
    private final ColorSetting bgColor = this.add(
       new ColorSetting("BGColor", new Color(0, 0, 0, 100), () -> this.page.is(HUD.Page.Color) && this.backGround.isOpen())
    );
    private final ColorSetting rect = this.add(new ColorSetting("Rect", new Color(208, 0, 0), () -> this.page.is(HUD.Page.Color)).injectBoolean(false));
-   private final ColorSetting glow = this.add(new ColorSetting("Glow", new Color(208, 0, 100), () -> this.page.is(HUD.Page.Color)).injectBoolean(false));
+   private final ColorSetting glow = this.add(new ColorSetting("Glow", new Color(208, 0, 0), () -> this.page.is(HUD.Page.Color)).injectBoolean(false));
    private final DecimalFormat decimal = new DecimalFormat("0.0");
    private final ArrayList<HUD.Info> infoList = new ArrayList<>();
    private final ArrayList<HUD.Info> moduleList = new ArrayList<>();
@@ -116,137 +122,135 @@ public class HUD extends Module {
       INSTANCE = this;
       Alien.EVENT_BUS.subscribe(new HUD.InitHandler());
 
-      for (MobEffect potionEffect : BuiltInRegistries.MOB_EFFECT) {
-         try {
-            Holder<MobEffect> effectRegistryEntry = ((ISimpleRegistry<MobEffect>)BuiltInRegistries.MOB_EFFECT).getValueToEntry().get(potionEffect);
-            this.infoList.add(new HUD.Info("potions", () -> {
-               MobEffectInstance effect = mc.player.getEffect(effectRegistryEntry);
-               if (effect != null) {
-                  String s = potionEffect.getDisplayName().getString() + " " + (effect.getAmplifier() + 1);
-                  String s2 = getDuration(effect);
-                  return s + " §f" + s2;
-               } else {
-                  return "";
-               }
-            }, () -> mc.player.hasEffect(effectRegistryEntry) && this.potions.getValue()));
-         } catch (Exception var4) {
-         }
+      for (Holder<MobEffect> potionEffect : ((ISimpleRegistry<MobEffect>) BuiltInRegistries.MOB_EFFECT).getValueToEntry().values()) {
+         MobEffect effect = potionEffect.value();
+         this.infoList.add(new HUD.Info("potions", 1.0F, 0.70F, () -> {
+            if (mc.player == null) {
+               return "";
+            }
+            MobEffectInstance potion = mc.player.getEffect(potionEffect);
+            if (potion == null) {
+               return "";
+            }
+            String name = effect.getDisplayName().getString() + " " + (potion.getAmplifier() + 1);
+            String duration = getDuration(potion);
+            return name + " §f" + duration;
+         }, () -> mc.player != null && mc.player.hasEffect(potionEffect) && this.potions.getValue()));
       }
 
-      this.infoList
-         .add(
-            new HUD.Info(
-               "brand",
-               () -> "ServerBrand §f" + (mc.isLocalServer() ? "Vanilla" : mc.getConnection().serverBrand().replaceAll("\\(.*?\\)", "")),
-               this.brand::getValue
-            )
-         );
-      this.infoList.add(new HUD.Info("ip", () -> "Server §f" + (mc.isLocalServer() ? "SinglePlayer" : mc.getCurrentServer().ip), this.ip::getValue));
-      this.infoList.add(new HUD.Info("tps", () -> "TPS §f" + Alien.SERVER.getTPS() + " [" + Alien.SERVER.getCurrentTPS() + "]", this.tps::getValue));
-      this.infoList.add(new HUD.Info("speed", () -> {
-         double x = mc.player.getX() - mc.player.xo;
-         double z = mc.player.getZ() - mc.player.zo;
+      this.infoList.add(new HUD.Info("brand", 1.0F, 0.74F, () -> {
+         String s = mc.getConnection() != null && mc.getConnection().serverBrand() != null
+            ? mc.getConnection().serverBrand().replaceAll("\\(.*?\\)", "")
+            : "Vanilla";
+         return "ServerBrand §f" + s;
+      }, this.brand::getValue));
+
+      this.infoList.add(new HUD.Info("ip", 1.0F, 0.78F, () -> {
+         String s = mc.isLocalServer() ? "SinglePlayer" : (mc.getCurrentServer() != null ? mc.getCurrentServer().ip : "Unknown");
+         return "Server §f" + s;
+      }, this.ip::getValue));
+
+      this.infoList.add(new HUD.Info("tps", 1.0F, 0.90F, () -> {
+         return "TPS §f" + Alien.SERVER.getTPS() + " [" + Alien.SERVER.getCurrentTPS() + "]";
+      }, this.tps::getValue));
+
+      this.infoList.add(new HUD.Info("speed", 1.0F, 0.86F, () -> {
+         double x = mc.player == null ? 0.0 : mc.player.getX() - mc.player.xo;
+         double z = mc.player == null ? 0.0 : mc.player.getZ() - mc.player.zo;
          double dist = Math.sqrt(x * x + z * z) / 1000.0;
          double div = 1.388888888888889E-5;
          float timer = Alien.TIMER.get();
-         double playerSpeed = dist / div * timer;
-         return String.format("Speed §f%skm/h", this.decimal.format(playerSpeed));
+         double kmh = dist / div * timer;
+         return String.format(Locale.ENGLISH, "Speed §f%skm/h", this.decimal.format(kmh));
       }, this.speed::getValue));
-      this.infoList.add(new HUD.Info("time", () -> "Time §f" + new SimpleDateFormat("h:mm a", Locale.ENGLISH).format(new Date()), this.time::getValue));
-      this.infoList.add(new HUD.Info("ping", () -> {
-         PlayerInfo playerListEntry = mc.getConnection().getPlayerInfo(mc.player.getUUID());
-         String playerPing;
-         if (playerListEntry == null) {
-            playerPing = "Unknown";
-         } else {
-            playerPing = playerListEntry.getLatency() + "ms";
-         }
 
-         return "Ping §f" + playerPing;
+      this.infoList.add(new HUD.Info("time", 1.0F, 0.82F, () -> {
+         return "Time §f" + new SimpleDateFormat("h:mm a", Locale.ENGLISH).format(new Date());
+      }, this.time::getValue));
+
+      this.infoList.add(new HUD.Info("ping", 1.0F, 0.94F, () -> {
+         String p = "Unknown";
+         if (mc.getConnection() != null && mc.player != null) {
+            PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
+            if (info != null) {
+               p = info.getLatency() + "ms";
+            }
+         }
+         return "Ping §f" + p;
       }, this.ping::getValue));
-      this.infoList.add(new HUD.Info("fps", () -> "FPS §f" + Alien.FPS.getFps(), this.fps::getValue));
+
+      this.infoList.add(new HUD.Info("fps", 1.0F, 0.98F, () -> {
+         return "FPS §f" + Alien.FPS.getFps();
+      }, this.fps::getValue));
    }
 
-   public static String getDuration(MobEffectInstance pe) {
-      if (pe.isInfiniteDuration()) {
+   public static String getDuration(MobEffectInstance potion) {
+      if (potion.isInfiniteDuration()) {
          return "∞";
-      } else {
-         int var1 = pe.getDuration();
-         int mins = var1 / 1200;
-         int sec = var1 % 1200 / 20;
-         return String.format("%d:%02d", mins, sec);
       }
+      int i = potion.getDuration();
+      int j = i / 20;
+      int k = j / 60;
+      j %= 60;
+      return String.format("%d:%02d", k, j);
    }
 
    @Override
-   public void onRender2D(GuiGraphics drawContext, float tickDelta) {
-      if (this.waterMark.getValue()) {
-         String wmText = this.waterMarkString.getValue().replaceAll("%version%", "1.21.11+build").replaceAll("%hackname%", "Alien");
-         int wmX = this.waterMarkOffset.getValueInt();
-         int wmY = this.waterMarkOffset.getValueInt();
-         if (HudLayoutModule.INSTANCE != null && HudLayoutModule.INSTANCE.isOn()) {
-            HudLayoutModule.Pos wmPos = HudLayoutModule.INSTANCE.getScreenPos("watermark", wmX, wmY, Math.max(72, this.getWidth(wmText) + 12), 16);
-            wmX = wmPos.x();
-            wmY = wmPos.y();
-         }
+   public void onRender2D(GuiGraphics guiGraphics, float partialTick) {
+      int sw = mc.getWindow().getGuiScaledWidth();
+      int sh = mc.getWindow().getGuiScaledHeight();
 
+      if (this.waterMark.getValue()) {
+         String s = this.waterMarkString.getValue().replaceAll("%version%", "1.21.11+build").replaceAll("%hackname%", "Alien");
+         int wmW = Math.max(20, this.getWidth(s));
+         int wmH = Math.max(10, this.getHeight());
+         double wmX = 2.0;
+         double wmY = this.waterMarkOffset.getValueFloat();
+         if (HudLayoutModule.INSTANCE != null) {
+            wmX = HudLayoutModule.INSTANCE.getScreenX("watermark", 0.01F, 0.01F, sw, sh, wmW, wmH);
+            wmY = HudLayoutModule.INSTANCE.getScreenY("watermark", 0.01F, 0.01F, sw, sh, wmW, wmH);
+         }
          if (this.pulse.booleanValue) {
             TextUtil.drawStringPulse(
-               drawContext,
-               wmText,
-               wmX,
-               wmY,
-               this.color.getValue(),
-               this.pulse.getValue(),
-               this.pulseSpeed.getValue(),
-               this.pulseCounter.getValueInt(),
-               this.font.getValue(),
-               this.shadow.getValue()
+               guiGraphics, s, wmX, wmY, this.color.getValue(), this.pulse.getValue(), this.pulseSpeed.getValue(), this.pulseCounter.getValueInt(), this.font.getValue(), this.shadow.getValue()
             );
          } else {
-            TextUtil.drawString(
-               drawContext,
-               wmText,
-               wmX,
-               wmY,
-               this.color.getValue().getRGB(),
-               this.font.getValue(),
-               this.shadow.getValue()
-            );
+            TextUtil.drawString(guiGraphics, s, wmX, wmY, this.getColor(0.0), this.font.getValue(), this.shadow.getValue());
          }
       }
 
-      int fontHeight = this.getHeight();
-      if (this.coords.getValue()) {
-         String coordsString = getCoords();
+      if (this.coords.getValue() && mc.player != null) {
+         String coordsText = this.getCoords();
+         int cW = Math.max(20, this.getWidth(coordsText));
+         int cH = Math.max(10, this.getHeight());
          int cx = 2;
-         int cy = mc.getWindow().getGuiScaledHeight() - fontHeight - (mc.screen instanceof ChatScreen ? 15 : 0);
-         if (HudLayoutModule.INSTANCE != null && HudLayoutModule.INSTANCE.isOn()) {
-            HudLayoutModule.Pos cPos = HudLayoutModule.INSTANCE.getScreenPos("coords", cx, cy, Math.max(64, this.getWidth(coordsString) + 12), 16);
-            cx = cPos.x();
-            cy = cPos.y();
+         int cy = sh - this.getHeight() - (mc.screen instanceof ChatScreen ? 15 : 0);
+         if (HudLayoutModule.INSTANCE != null) {
+            cx = HudLayoutModule.INSTANCE.getScreenX("coords", 0.01F, 0.96F, sw, sh, cW, cH);
+            cy = HudLayoutModule.INSTANCE.getScreenY("coords", 0.01F, 0.96F, sw, sh, cW, cH);
          }
-         this.drawCoord(drawContext, coordsString, cx, cy);
+         TextUtil.drawString(guiGraphics, coordsText, cx, cy, this.getColor(0.0), this.font.getValue(), this.shadow.getValue());
       }
 
-      HUD.Info.onRender(drawContext, this.infoList, this.renderingUp.getValue());
+      HUD.Info.onRender(guiGraphics, this.infoList, this.renderingUp.getValue(), sw, sh);
 
       if (this.arrayList.getValue()) {
-         boolean arrPushed = false;
-         if (HudLayoutModule.INSTANCE != null && HudLayoutModule.INSTANCE.isOn()) {
-            int sw = mc.getWindow().getGuiScaledWidth();
-            int sh = mc.getWindow().getGuiScaledHeight();
-            int defArrX = Math.max(0, sw - 92);
-            int defArrY = !this.renderingUp.getValue() ? 4 : Math.max(0, sh - 48);
-            arrPushed = HudLayoutModule.INSTANCE.beginRenderOffset(drawContext, "array_list", defArrX, defArrY, 88, 44);
+         int arrW = 90;
+         int arrH = 48;
+         int defArrX = Math.max(0, sw - arrW);
+         int defArrY = 0;
+         int arrX = defArrX;
+         int arrY = defArrY;
+         if (HudLayoutModule.INSTANCE != null) {
+            arrX = HudLayoutModule.INSTANCE.getScreenX("array_list", 1.0F, 0.02F, sw, sh, arrW, arrH);
+            arrY = HudLayoutModule.INSTANCE.getScreenY("array_list", 1.0F, 0.02F, sw, sh, arrW, arrH);
          }
-         try {
-            HUD.Info.onRender(drawContext, this.moduleList, !this.renderingUp.getValue());
-         } finally {
-            if (HudLayoutModule.INSTANCE != null) {
-               HudLayoutModule.INSTANCE.endRenderOffset(drawContext, arrPushed);
-            }
-         }
+         int dx = arrX - defArrX;
+         int dy = arrY - defArrY;
+         guiGraphics.pose().pushMatrix();
+         guiGraphics.pose().translate((float) dx, (float) dy);
+         HUD.Info.onRender(guiGraphics, this.moduleList, !this.renderingUp.getValue(), sw, sh);
+         guiGraphics.pose().popMatrix();
       }
    }
 
@@ -262,61 +266,37 @@ public class HUD extends Module {
       }
    }
 
-   private static String getCoords() {
-      boolean inNether = mc.level.dimension().equals(Level.NETHER);
+   private String getCoords() {
+      boolean inNether = mc.level != null && mc.level.dimension() == Level.NETHER;
       int posX = mc.player.getBlockX();
       int posY = mc.player.getBlockY();
       int posZ = mc.player.getBlockZ();
       float factor = !inNether ? 0.125F : 8.0F;
-      int anotherWorldX = (int)(mc.player.getX() * factor);
-      int anotherWorldZ = (int)(mc.player.getZ() * factor);
-      return "XYZ §f"
-         + (
-            inNether
-               ? posX + ", " + posY + ", " + posZ + " §7[§f" + anotherWorldX + ", " + anotherWorldZ + "§7]§f"
-               : posX + ", " + posY + ", " + posZ + "§7 [§f" + anotherWorldX + ", " + anotherWorldZ + "§7]"
-         );
+      int anotherWorldX = (int) (mc.player.getX() * factor);
+      int anotherWorldZ = (int) (mc.player.getZ() * factor);
+      String coordsString = posX + ", " + posY + ", " + posZ + " §7[§f" + anotherWorldX + ", " + anotherWorldZ + "§7]§f";
+      return "XYZ §f" + coordsString;
    }
 
    private int getWidth(String s) {
-      if (this.lowerCase.getValue()) {
-         s = s.toLowerCase();
-      }
-
-      return this.font.getValue() ? (int)FontManager.ui.getWidth(s) : mc.font.width(s);
+      return this.font.getValue() ? (int) FontManager.ui.getWidth(s) : mc.font.width(s);
    }
 
    private int getHeight() {
-      return this.font.getValue() ? (int)FontManager.ui.getFontHeight() : 9;
+      return this.font.getValue() ? (int) FontManager.ui.getFontHeight() : 9;
    }
 
-   private void drawCoord(GuiGraphics drawContext, String s, int x, int y) {
-      if (this.colorSync.getValue()) {
-         if (this.lowerCase.getValue()) {
-            s = s.toLowerCase();
-         }
-
-         TextUtil.drawString(drawContext, s, x, y, this.getColor(20.0), this.font.getValue(), this.shadow.getValue());
-      } else if (this.pulse.booleanValue) {
-         TextUtil.drawStringPulse(
-            drawContext,
-            s,
-            x,
-            y,
-            this.color.getValue(),
-            this.pulse.getValue(),
-            this.pulseSpeed.getValue(),
-            this.pulseCounter.getValueInt(),
-            this.font.getValue(),
-            this.shadow.getValue()
-         );
-      } else {
-         TextUtil.drawString(drawContext, s, x, y, this.color.getValue().getRGB(), this.font.getValue(), this.shadow.getValue());
-      }
+   private void drawCoord(GuiGraphics guiGraphics, String s, int offset) {
+      TextUtil.drawString(
+         guiGraphics, s, 2.0, mc.getWindow().getGuiScaledHeight() - this.getHeight() - offset, this.getColor(0.0), this.font.getValue(), this.shadow.getValue()
+      );
    }
 
    public int getColor(double counter) {
-      return this.colorMode.getValue() != HUD.ColorMode.Custom ? this.rainbow(counter).getRGB() : this.color.getValue().getRGB();
+      if (this.colorMode.getValue() != HUD.ColorMode.Custom) {
+         return this.rainbow(counter).getRGB();
+      }
+      return this.color.getValue().getRGB();
    }
 
    private Color rainbow(double delay) {
@@ -326,83 +306,97 @@ public class HUD extends Module {
             : ColorUtil.pulseColor(this.color.getValue(), delay, this.pulseCounter.getValueInt(), this.pulseSpeed.getValue());
       } else if (this.colorMode.getValue() == HUD.ColorMode.Rainbow) {
          double rainbowState = Math.ceil((System.currentTimeMillis() * this.rainbowSpeed.getValue() + delay * this.rainbowDelay.getValue()) / 20.0);
-         return Color.getHSBColor((float)(rainbowState % 360.0 / 360.0), this.saturation.getValueFloat() / 255.0F, 1.0F);
+         return Color.getHSBColor((float) (rainbowState % 360.0 / 360.0), this.saturation.getValueFloat() / 255.0F, 1.0F);
       } else {
          return this.color.getValue();
       }
    }
 
    private int getFontHeight() {
-      return this.font.getValue() ? (int)FontManager.ui.getFontHeight() : 9;
+      return this.font.getValue() ? (int) FontManager.ui.getFontHeight() : 9;
    }
 
-   private static enum ColorMode {
+   public static enum ColorMode {
       Custom,
       Pulse,
       Rainbow;
    }
 
    public class Info {
-      public final String layoutId;
       public final Callable<String> info;
+      public final String layoutId;
+      public final float defRelX;
+      public final float defRelY;
       public String string;
       public final BooleanSupplier drawn;
       public double currentX = 0.0;
       public boolean isOn;
       public final Animation animation = new Animation();
       public final Animation fadeAnimation = new Animation();
-      static double fontHeight;
-      static double currentY;
-      static double potionsOffsetY;
-      static int windowWidth;
-      static boolean fromUp;
-      static double counter;
+      public double fontHeight;
+      public double currentY = 0.0;
+      public int windowWidth;
+      public boolean fromUp;
+      public double counter;
 
       public Info(Callable<String> info, BooleanSupplier drawn) {
-         this(null, info, drawn);
+         this(null, 1.0F, 0.5F, info, drawn);
       }
 
-      public Info(String layoutId, Callable<String> info, BooleanSupplier drawn) {
+      public Info(String layoutId, float defRelX, float defRelY, Callable<String> info, BooleanSupplier drawn) {
          this.layoutId = layoutId;
+         this.defRelX = defRelX;
+         this.defRelY = defRelY;
          this.info = info;
          this.drawn = drawn;
-
          try {
             this.string = this.info.call();
-         } catch (Exception var5) {
+         } catch (Exception ignored) {
          }
       }
 
-      public static void onRender(GuiGraphics context, List<HUD.Info> list, boolean fromUp) {
-         counter = 20.0;
-         potionsOffsetY = 0.0;
-         HUD.Info.fromUp = fromUp;
-         fontHeight = HUD.INSTANCE.getFontHeight();
-         currentY = fromUp
-            ? 1.0 + HUD.INSTANCE.yOffset.getValue()
-            : Wrapper.mc.getWindow().getGuiScaledHeight()
-               - fontHeight
-               - 1.0
-               - (
-                  Wrapper.mc.screen instanceof ChatScreen && HUD.INSTANCE.yOffset.getValue() < 12.0
-                     ? 12.0 - HUD.INSTANCE.yOffset.getValue() + HUD.INSTANCE.interval.getValue() / 2.0
-                     : 0.0
-               )
-               - HUD.INSTANCE.yOffset.getValue();
-         windowWidth = Wrapper.mc.getWindow().getGuiScaledWidth();
+      public static void onRender(GuiGraphics context, List<HUD.Info> list, boolean fromUp, int sw, int sh) {
+         double y = fromUp ? HUD.INSTANCE.yOffset.getValue() : Wrapper.mc.getWindow().getGuiScaledHeight() - HUD.INSTANCE.yOffset.getValue();
+         int fontHeight = HUD.INSTANCE.getFontHeight();
+         double interval = HUD.INSTANCE.interval.getValue();
 
-         for (HUD.Info s : list) {
-            s.draw(context);
+         for (HUD.Info info : list) {
+            if (info.isOn || !info.fadeAnimation.easeOutQuad()) {
+               if (info.layoutId != null && HudLayoutModule.INSTANCE != null && info.string != null && !info.string.isEmpty()) {
+                  int itemW = Math.max(20, HUD.INSTANCE.getWidth(info.string));
+                  int itemH = Math.max(10, fontHeight);
+                  int lx = HudLayoutModule.INSTANCE.getScreenX(info.layoutId, info.defRelX, info.defRelY, sw, sh, itemW, itemH);
+                  int ly = HudLayoutModule.INSTANCE.getScreenY(info.layoutId, info.defRelX, info.defRelY, sw, sh, itemW, itemH);
+                  info.currentY = ly;
+                  info.windowWidth = lx + itemW + HUD.INSTANCE.xOffset.getValueInt();
+                  info.fontHeight = fontHeight;
+                  info.fromUp = true;
+                  info.counter = 1.0;
+                  info.draw(context);
+                  continue;
+               }
+
+               info.fontHeight = fontHeight;
+               info.fromUp = fromUp;
+               info.currentY = y;
+               info.windowWidth = sw;
+               if (fromUp) {
+                  y += (fontHeight + interval) * info.fadeAnimation.get(info.isOn ? 1.0 : 0.0, HUD.INSTANCE.fadeLength.getValueInt(), HUD.INSTANCE.easing.getValue());
+               } else {
+                  y -= (fontHeight + interval) * info.fadeAnimation.get(info.isOn ? 1.0 : 0.0, HUD.INSTANCE.fadeLength.getValueInt(), HUD.INSTANCE.easing.getValue());
+               }
+               info.counter = y / Math.max(1.0, fontHeight + interval);
+               info.draw(context);
+            }
          }
       }
 
       public static void onUpdate(List<HUD.Info> list, boolean sort) {
-         for (HUD.Info s : list) {
-            s.onUpdate();
+         for (HUD.Info info : list) {
+            info.onUpdate();
          }
-
          if (sort) {
-            list.sort(Comparator.comparingInt(info -> info.string == null ? 0 : -HUD.INSTANCE.getWidth(info.string)));
+            list.sort(Comparator.comparingInt(i -> i.string == null ? 0 : -HUD.INSTANCE.getWidth(i.string)));
          }
       }
 
@@ -410,108 +404,54 @@ public class HUD extends Module {
          this.isOn = this.drawn.getAsBoolean();
          if (this.isOn) {
             try {
-               this.string = HUD.this.lowerCase.getValue() ? this.info.call().toLowerCase() : this.info.call();
-            } catch (Exception var2) {
-               var2.printStackTrace();
+               this.string = HUD.INSTANCE.lowerCase.getValue() ? this.info.call().toLowerCase() : this.info.call();
+            } catch (Exception e) {
+               e.printStackTrace();
             }
          }
       }
 
       public void draw(GuiGraphics context) {
-         if (this.currentX > 0.0 || this.isOn) {
-            this.currentX = this.animation
-               .get(
-                  this.isOn ? HUD.this.getWidth(this.string) + 1 : 0.0,
-                  this.isOn ? HUD.this.enableLength.getValueInt() : HUD.this.disableLength.getValueInt(),
-                  HUD.this.easing.getValue()
-               );
-            double width = this.currentX + HUD.this.xOffset.getValueFloat();
-            double fade = this.fadeAnimation.get(this.isOn ? 1.0 : 0.0, HUD.this.fadeLength.getValueInt(), HUD.this.easing.getValue());
-            if (fade > 0.04) {
-               counter = counter + (fromUp ? fade : -fade);
-               int c = ColorUtil.injectAlpha(HUD.this.getColor(counter), (int)(HUD.this.color.getValue().getAlpha() * fade));
+         if (this.string == null || this.string.isEmpty()) {
+            return;
+         }
+         this.currentX = this.animation
+            .get(
+               this.isOn ? HUD.INSTANCE.getWidth(this.string) + HUD.INSTANCE.xOffset.getValue() : -1.0,
+               this.isOn ? HUD.INSTANCE.enableLength.getValueInt() : HUD.INSTANCE.disableLength.getValueInt(),
+               HUD.INSTANCE.easing.getValue()
+            );
+         double fade = this.fadeAnimation.get(this.isOn ? 1.0 : 0.0, HUD.INSTANCE.fadeLength.getValueInt(), HUD.INSTANCE.easing.getValue());
+         if (fade <= 0.01 && !this.isOn) {
+            return;
+         }
+         int c = ColorUtil.injectAlpha(HUD.INSTANCE.getColor(this.counter), (int) (HUD.INSTANCE.color.getValue().getAlpha() * fade));
+         double drawX = this.windowWidth - this.currentX;
+         double drawY = this.fromUp ? this.currentY : this.currentY - this.fontHeight;
+         double boxW = this.currentX + HUD.INSTANCE.width.getValue();
+         double boxH = this.fontHeight + HUD.INSTANCE.interval.getValue();
 
-               boolean customPos = this.layoutId != null && HudLayoutModule.INSTANCE != null && HudLayoutModule.INSTANCE.isOn();
-               double drawX;
-               double drawY;
-               if (customPos) {
-                  int itemW = Math.max(52, (int)Math.ceil(width));
-                  int itemH = (int)Math.ceil(fontHeight) + 4;
-                  HudLayoutModule.Pos pos = HudLayoutModule.INSTANCE.getScreenPos(
-                     this.layoutId,
-                     Math.max(0, (int)(windowWidth - width)),
-                     Math.max(0, (int)currentY),
-                     itemW,
-                     itemH
-                  );
-                  drawX = pos.x();
-                  if ("potions".equals(this.layoutId)) {
-                     drawY = pos.y() + potionsOffsetY;
-                     potionsOffsetY += (fontHeight + HUD.this.interval.getValue()) * fade;
-                  } else {
-                     drawY = pos.y();
-                  }
-               } else {
-                  drawX = windowWidth - width;
-                  drawY = currentY;
-                  currentY = currentY + (fromUp ? (fontHeight + HUD.this.interval.getValue()) * fade : -(fontHeight + HUD.this.interval.getValue()) * fade);
-               }
-
-               if (HUD.this.blur.getValue()) {
-                  Alien.BLUR
-                     .applyBlur(
-                        (float)(HUD.this.radius.getValue() * fade),
-                        (float)(drawX - HUD.this.width.getValueFloat() / 2.0F),
-                        (float)drawY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
-                        (float)width + HUD.this.width.getValueFloat() - HUD.this.xOffset.getValueFloat(),
-                        (float)fontHeight + HUD.this.interval.getValueFloat()
-                     );
-               }
-
-               if (HUD.this.backGround.getValue()) {
-                  Render2DUtil.drawRect(
-                     context.pose(),
-                     (float)(drawX - HUD.this.width.getValueFloat() / 2.0F),
-                     (float)drawY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
-                     (float)width + HUD.this.width.getValueFloat() - HUD.this.xOffset.getValueFloat(),
-                     (float)fontHeight + HUD.this.interval.getValueFloat(),
-                     ColorUtil.injectAlpha(
-                        HUD.this.bgColor.sync ? c : HUD.this.bgColor.getValue().getRGB(), (int)(HUD.this.bgColor.getValue().getAlpha() * fade)
-                     )
-                  );
-               }
-
-               if (HUD.this.glow.booleanValue) {
-                  Render2DUtil.drawGlow(
-                     context.pose(),
-                     (float)(drawX - HUD.this.width.getValueFloat() / 2.0F),
-                     (float)drawY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
-                     (float)width + HUD.this.width.getValueFloat() - HUD.this.xOffset.getValueFloat(),
-                     (float)fontHeight + HUD.this.interval.getValueFloat(),
-                     ColorUtil.injectAlpha(HUD.this.glow.sync ? c : HUD.this.glow.getValue().getRGB(), (int)(HUD.this.glow.getValue().getAlpha() * fade))
-                  );
-               }
-
-               TextUtil.drawString(
-                  context,
-                  this.string,
-                  drawX,
-                  drawY + HUD.this.textOffset.getValueFloat(),
-                  c,
-                  HUD.this.font.getValue(),
-                  HUD.this.shadow.getValue()
-               );
-               if (HUD.this.rect.booleanValue) {
-                  Render2DUtil.drawRect(
-                     context.pose(),
-                     (float)(drawX + width + HUD.this.width.getValueFloat() / 2.0F - HUD.this.xOffset.getValueFloat()),
-                     (float)drawY - 1.0F - HUD.this.interval.getValueFloat() / 2.0F,
-                     1.0F,
-                     (float)fontHeight + HUD.this.interval.getValueFloat(),
-                     HUD.this.rect.sync ? c : ColorUtil.injectAlpha(HUD.this.rect.getValue(), (int)(HUD.this.rect.getValue().getAlpha() * fade)).getRGB()
-                  );
-               }
-            }
+         if (HUD.INSTANCE.blur.getValue()) {
+            Alien.BLUR.applyBlur(HUD.INSTANCE.radius.getValueFloat(), (float) drawX - HUD.INSTANCE.width.getValueFloat(), (float) drawY, (float) boxW, (float) boxH);
+         }
+         if (HUD.INSTANCE.backGround.getValue()) {
+            int bg = HUD.INSTANCE.bgColor.sync
+               ? ColorUtil.injectAlpha(c, (int) (HUD.INSTANCE.bgColor.getValue().getAlpha() * fade))
+               : ColorUtil.injectAlpha(HUD.INSTANCE.bgColor.getValue().getRGB(), (int) (HUD.INSTANCE.bgColor.getValue().getAlpha() * fade));
+            Render2DUtil.drawRect(context.pose(), (float) drawX - HUD.INSTANCE.width.getValueFloat(), (float) drawY, (float) boxW, (float) boxH, bg);
+         }
+         if (HUD.INSTANCE.glow.booleanValue) {
+            int g = ColorUtil.injectAlpha(HUD.INSTANCE.glow.getValue().getRGB(), (int) (HUD.INSTANCE.glow.getValue().getAlpha() * fade));
+            Render2DUtil.drawGlow(context.pose(), (float) drawX - HUD.INSTANCE.width.getValueFloat(), (float) drawY, (float) boxW, (float) boxH, g);
+         }
+         TextUtil.drawString(
+            context, this.string, drawX, drawY + HUD.INSTANCE.textOffset.getValue(), c, HUD.INSTANCE.font.getValue(), HUD.INSTANCE.shadow.getValue()
+         );
+         if (HUD.INSTANCE.rect.booleanValue) {
+            int r = HUD.INSTANCE.rect.sync
+               ? c
+               : ColorUtil.injectAlpha(HUD.INSTANCE.rect.getValue().getRGB(), (int) (HUD.INSTANCE.rect.getValue().getAlpha() * fade));
+            Render2DUtil.drawRect(context.pose(), this.windowWidth - 1.0F, (float) drawY, 1.0F, (float) boxH, r);
          }
       }
    }
@@ -522,7 +462,6 @@ public class HUD extends Module {
          for (Module module : Alien.MODULE.getModules()) {
             HUD.this.moduleList.add(HUD.this.new Info(module::getArrayName, () -> module.isOn() && module.drawn.getValue()));
          }
-
          Alien.EVENT_BUS.unsubscribe(this);
       }
    }
