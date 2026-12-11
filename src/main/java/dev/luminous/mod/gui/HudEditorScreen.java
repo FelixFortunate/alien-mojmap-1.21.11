@@ -44,9 +44,17 @@ public class HudEditorScreen extends Screen {
             int bg = active ? 0x993B82F6 : 0x66111827;
             int border = active ? 0xFFFFFFFF : 0xAA60A5FA;
 
-            graphics.fill(pos.x(), pos.y(), pos.x() + box.width(), pos.y() + box.height(), bg);
-            graphics.renderOutline(pos.x(), pos.y(), box.width(), box.height(), border);
-            graphics.drawString(this.font, box.label(), pos.x() + 4, pos.y() + 4, 0xFFFFFFFF, true);
+            int x1 = pos.x();
+            int y1 = pos.y();
+            int x2 = x1 + box.width();
+            int y2 = y1 + box.height();
+
+            graphics.fill(x1, y1, x2, y2, bg);
+            graphics.fill(x1, y1, x2, y1 + 1, border);
+            graphics.fill(x1, y2 - 1, x2, y2, border);
+            graphics.fill(x1, y1, x1 + 1, y2, border);
+            graphics.fill(x2 - 1, y1, x2, y2, border);
+            graphics.drawString(this.font, box.label(), x1 + 4, y1 + 4, 0xFFFFFFFF, true);
         }
 
         super.render(graphics, mouseX, mouseY, partialTick);
