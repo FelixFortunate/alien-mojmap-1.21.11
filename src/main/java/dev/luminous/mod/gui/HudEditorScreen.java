@@ -8,13 +8,13 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public class HudEditorScreen extends Screen {
-    public record HudBox(String id, String label, int defaultX, int defaultY, int width, int height) {}
+    private record WidgetSpec(String id, float defaultRelX, float defaultRelY) {}
 
-    private static final List<HudBox> BOXES = List.of(
-        new HudBox("hud_info", "Info List", 4, 4, 140, 88),
-        new HudBox("hud_armor", "Armor", 4, 100, 120, 24),
-        new HudBox("hud_coords", "Coords", 4, 132, 150, 18),
-        new HudBox("hud_watermark", "Watermark", 4, 158, 120, 18)
+    private static final List<WidgetSpec> WIDGETS = List.of(
+        new WidgetSpec("watermark", 0.01F, 0.02F),
+        new WidgetSpec("coords", 0.01F, 0.90F),
+        new WidgetSpec("hud_info", 0.80F, 0.02F),
+        new WidgetSpec("armor", 0.45F, 0.85F)
     );
 
     private String draggingId = null;
@@ -34,51 +34,81 @@ public class HudEditorScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, this.width, this.height, 0x55000000);
         HudLayoutModule layout = HudLayoutModule.INSTANCE;
+        if (layout == null) {
+            super.render(graphics, mouseX, mouseY, partialTick);
+            return;
+        }
 
-        for (HudBox box : BOXES) {
-            HudLayoutModule.Pos pos = layout != null
-                ? layout.getPos(box.id(), box.defaultX(), box.defaultY())
-                : new HudLayoutModule.Pos(box.defaultX(), box.defaultY());
+        // 拖动时绘制屏幕中线参考线
+        if (draggingId != null) {
+            int cx = this.width / 2;
+            graphics.fill(cx, 0, cx + 1, this.height, 0x66FFFFFF);
+        }
 
-            boolean active = box.id().equals(this.draggingId);
-            int bg = active ? 0x993B82F6 : 0x66111827;
-            int border = active ? 0xFFFFFFFF : 0xAA60A5FA;
+        for (WidgetSpec spec : WIDGETS) {
+            String preview = getPreviewText(spec.id());
+            int w = Math.max(64, this.font.width(preview) + 10);
+            int h = spec.id().equals("hud_info") ? 48 : this.font.lineHeight + 8;
 
-            int x1 = pos.x();
-            int y1 = pos.y();
-            int x2 = x1 + box.width();
-            int y2 = y1 + box.height();
+            int x = layout.getScreenX(spec.id(), this.width, spec.defaultRelX(), w);
+            int y = layout.getScreenY(spec.id(), this.height, spec.defaultRelY(), h);
 
-            graphics.fill(x1, y1, x2, y2, bg);
-            graphics.fill(x1, y1, x2, y1 + 1, border);
-            graphics.fill(x1, y2 - 1, x2, y2, border);
-            graphics.fill(x1, y1, x1 + 1, y2, border);
-            graphics.fill(x2 - 1, y1, x2, y2, border);
-            graphics.drawString(this.font, box.label(), x1 + 4, y1 + 4, 0xFFFFFFFF, true);
+            boolean active = spec.id().equals(this.draggingId);
+            boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
+            int bg = active ? 0x883B82F6 : (hovered ? 0x771E293B : 0x550F172A);
+            int border = active ? 0xFFFFFFFF : (hovered ? 0xFF60A5FA : 0x8864748B);
+
+            graphics.fill(x, y, x + w, y + h, bg);
+            graphics.fill(x, y, x + w, y + 1, border);
+            graphics.fill(x, y + h - 1, x + w, y + h, border);
+            graphics.fill(x, y, x + 1, y + h, border);
+            graphics.fill(x + w - 1, y, x + w, y + h, border);
+
+            if (spec.id().equals("hud_info")) {
+                graphics.drawString(this.font, "Aura [Target]", x + 5, y + 4, 0xFFFFFFFF, true);
+                graphics.drawString(this.font, "Criticals [Strict]", x + 5, y + 16, 0xFFCBD5E1, true);
+                graphics.drawString(this.font, "SpearAura", x + 5, y + 28, 0xFF94A3B8, true);
+            } else {
+                graphics.drawString(this.font, preview, x + 5, y + 4, 0xFFFFFFFF, true);
+            }
         }
 
         super.render(graphics, mouseX, mouseY, partialTick);
     }
 
+    private String getPreviewText(String id) {
+        if (minecraft != null && minecraft.player != null && "coords".equals(id)) {
+            int px = (int) Math.floor(minecraft.player.getX());
+            int py = (int) Math.floor(minecraft.player.getY());
+            int pz = (int) Math.floor(minecraft.player.getZ());
+            return "XYZ " + px + ", " + py + ", " + pz;
+        }
+        return switch (id) {
+            case "watermark" -> "Alien 1.21.11";
+            case "armor" -> "Armor [363 | 492 | 528]";
+            case "hud_info" -> "Criticals [Strict]";
+            default -> "Coords 0, 64, 0";
+        };
+    }
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-        if (event.button() == 0) {
-            double mouseX = event.x();
-            double mouseY = event.y();
+        if (event.button() == 0 && HudLayoutModule.INSTANCE != null) {
             HudLayoutModule layout = HudLayoutModule.INSTANCE;
-            for (int i = BOXES.size() - 1; i >= 0; i--) {
-                HudBox box = BOXES.get(i);
-                HudLayoutModule.Pos pos = layout != null
-                    ? layout.getPos(box.id(), box.defaultX(), box.defaultY())
-                    : new HudLayoutModule.Pos(box.defaultX(), box.defaultY());
-                if (mouseX >= pos.x() && mouseX <= pos.x() + box.width()
-                    && mouseY >= pos.y() && mouseY <= pos.y() + box.height()) {
-                    this.draggingId = box.id();
-                    this.dragOffsetX = (int) mouseX - pos.x();
-                    this.dragOffsetY = (int) mouseY - pos.y();
-                    if (layout != null) {
-                        layout.beginDrag(box.id());
-                    }
+            double mx = event.x();
+            double my = event.y();
+            for (int i = WIDGETS.size() - 1; i >= 0; i--) {
+                WidgetSpec spec = WIDGETS.get(i);
+                String preview = getPreviewText(spec.id());
+                int w = Math.max(64, this.font.width(preview) + 10);
+                int h = spec.id().equals("hud_info") ? 48 : this.font.lineHeight + 8;
+                int x = layout.getScreenX(spec.id(), this.width, spec.defaultRelX(), w);
+                int y = layout.getScreenY(spec.id(), this.height, spec.defaultRelY(), h);
+                if (mx >= x && mx <= x + w && my >= y && my <= y + h) {
+                    this.draggingId = spec.id();
+                    this.dragOffsetX = (int) mx - x;
+                    this.dragOffsetY = (int) my - y;
+                    layout.beginDrag(spec.id());
                     return true;
                 }
             }
@@ -91,7 +121,7 @@ public class HudEditorScreen extends Screen {
         if (this.draggingId != null && event.button() == 0 && HudLayoutModule.INSTANCE != null) {
             int targetX = (int) event.x() - this.dragOffsetX;
             int targetY = (int) event.y() - this.dragOffsetY;
-            HudLayoutModule.INSTANCE.updateDrag(this.draggingId, targetX, targetY);
+            HudLayoutModule.INSTANCE.updateDrag(this.draggingId, targetX, targetY, this.width, this.height);
             return true;
         }
         return super.mouseDragged(event, dragX, dragY);
@@ -107,5 +137,13 @@ public class HudEditorScreen extends Screen {
             return true;
         }
         return super.mouseReleased(event);
+    }
+
+    @Override
+    public void onClose() {
+        if (HudLayoutModule.INSTANCE != null) {
+            HudLayoutModule.INSTANCE.save();
+        }
+        super.onClose();
     }
 }
