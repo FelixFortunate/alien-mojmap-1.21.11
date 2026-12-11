@@ -210,8 +210,11 @@ public class Aura extends Module {
    public void onRotate(RotationEvent event) {
       if (target != null && this.rotate.getValue()) {
          this.directionVec = this.getAttackVec(target);
-         float speed = this.shouldYawStep() ? this.steps.getValueFloat() : this.smoothSpeed.getValueFloat();
-         event.setTarget(this.directionVec, speed, this.priority.getValueFloat());
+         if (this.shouldYawStep()) {
+            event.setTarget(this.directionVec, this.steps.getValueFloat(), this.priority.getValueFloat());
+         } else {
+            event.setSmoothTarget(this.directionVec, this.smoothSpeed.getValueFloat(), this.priority.getValueFloat());
+         }
       }
    }
 
