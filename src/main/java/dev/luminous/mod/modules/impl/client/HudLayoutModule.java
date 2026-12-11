@@ -175,7 +175,7 @@ public class HudLayoutModule extends Module {
                 JsonObject obj = root.getAsJsonObject(key);
                 float x = obj.has("x") ? obj.get("x").getAsFloat() : 0.02F;
                 float y = obj.has("y") ? obj.get("y").getAsFloat() : 0.02F;
-                widgets.put(key, new WidgetState(x, y, 100, 16));
+                widgets.put(key, new WidgetState(x, y, 60, 14));
             }
         } catch (Exception ignored) {
         }
