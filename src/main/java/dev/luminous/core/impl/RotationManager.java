@@ -192,7 +192,9 @@ public class RotationManager implements Wrapper {
          event.setYaw(newAngle[0]);
          event.setPitch(newAngle[1]);
       } else if (rotationEvent.getTarget() != null) {
-         float[] newAngle = this.injectStep(rotationEvent.getTarget(), rotationEvent.getSpeed());
+         float[] newAngle = rotationEvent.isSmooth()
+            ? this.injectSmoothStep(rotationEvent.getTarget(), rotationEvent.getSpeed())
+            : this.injectStep(rotationEvent.getTarget(), rotationEvent.getSpeed());
          event.setYaw(newAngle[0]);
          event.setPitch(newAngle[1]);
       } else if (!event.isModified()
@@ -272,6 +274,21 @@ public class RotationManager implements Wrapper {
             }
          }
       }
+   }
+
+   public float[] injectSmoothStep(Vec3 vec, float factor) {
+      float currentYaw = AntiCheat.INSTANCE.serverSide.getValue() ? this.getLastYaw() : this.rotationYaw;
+      float currentPitch = AntiCheat.INSTANCE.serverSide.getValue() ? this.getLastPitch() : this.rotationPitch;
+      float[] target = getRotation(
+         new Vec3(mc.player.getX(), mc.player.getY() + mc.player.getEyeHeight(mc.player.getPose()), mc.player.getZ()),
+         vec
+      );
+      float yawDelta = Mth.wrapDegrees(target[0] - currentYaw);
+      float pitchDelta = target[1] - currentPitch;
+      float amount = Mth.clamp(factor, 0.01F, 1.0F);
+      float newYaw = currentYaw + yawDelta * amount;
+      float newPitch = Mth.clamp(currentPitch + pitchDelta * amount, -90.0F, 90.0F);
+      return new float[]{newYaw, newPitch};
    }
 
    public float[] injectStep(Vec3 vec, float steps) {
