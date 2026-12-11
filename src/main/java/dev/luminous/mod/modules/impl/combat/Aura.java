@@ -99,6 +99,9 @@ public class Aura extends Module {
    private final SliderSetting steps = this.add(
       new SliderSetting("Steps", 0.05, 0.0, 1.0, 0.01, () -> this.page.getValue() == Aura.Page.Rotate && this.yawStep.isOpen())
    );
+   private final SliderSetting smoothSpeed = this.add(
+      new SliderSetting("SmoothSpeed", 0.30, 0.05, 1.0, 0.01, () -> this.page.getValue() == Aura.Page.Rotate && this.rotate.getValue() && !this.yawStep.getValue())
+   );
    private final BooleanSetting checkFov = this.add(
       new BooleanSetting("OnlyLooking", true, () -> this.page.getValue() == Aura.Page.Rotate && this.yawStep.isOpen())
    );
@@ -205,9 +208,10 @@ public class Aura extends Module {
 
    @EventListener
    public void onRotate(RotationEvent event) {
-      if (target != null && this.rotate.getValue() && this.shouldYawStep()) {
+      if (target != null && this.rotate.getValue()) {
          this.directionVec = this.getAttackVec(target);
-         event.setTarget(this.directionVec, this.steps.getValueFloat(), this.priority.getValueFloat());
+         float speed = this.shouldYawStep() ? this.steps.getValueFloat() : this.smoothSpeed.getValueFloat();
+         event.setTarget(this.directionVec, speed, this.priority.getValueFloat());
       }
    }
 
@@ -283,9 +287,6 @@ public class Aura extends Module {
          mc.player.resetOnlyAttackStrengthTicker();
          EntityUtil.swingHand(InteractionHand.MAIN_HAND, this.swingMode.getValue());
          this.tick.reset();
-         if (this.rotate.getValue() && !this.shouldYawStep()) {
-            Alien.ROTATION.snapBack();
-         }
       }
    }
 
@@ -300,13 +301,12 @@ public class Aura extends Module {
    }
 
    public boolean faceVector(Vec3 directionVec) {
+      this.directionVec = directionVec;
       if (!this.shouldYawStep()) {
-         Alien.ROTATION.lookAt(directionVec);
-         return true;
-      } else {
-         this.directionVec = directionVec;
-         return Alien.ROTATION.inFov(directionVec, this.fov.getValueFloat()) ? true : !this.checkFov.getValue();
+         // Wait until the smoothed server rotation is close enough before attacking.
+         return Alien.ROTATION.inFov(directionVec, 5.0F);
       }
+      return Alien.ROTATION.inFov(directionVec, this.fov.getValueFloat()) || !this.checkFov.getValue();
    }
 
    public Entity getTarget(double range) {
