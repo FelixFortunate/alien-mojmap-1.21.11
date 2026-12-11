@@ -34,12 +34,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Slime;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -226,10 +226,6 @@ public class Aura extends Module {
       if (!SpearAura.isSpear(mc.player.getMainHandItem())) {
          return;
       }
-      if (SpearFix.INSTANCE != null && SpearFix.INSTANCE.isOn() && !SpearFix.INSTANCE.allowAction(mc.player.getMainHandItem())) {
-         event.cancel();
-         return;
-      }
       if (SpearAura.INSTANCE != null && SpearAura.INSTANCE.isOn()) {
          Entity current = SpearAura.INSTANCE.getCurrentTarget();
          if (current != null && !SpearAura.INSTANCE.shouldAttack(current)) {
@@ -269,9 +265,6 @@ public class Aura extends Module {
 
    private void doAura() {
       if (mc.player != null && SpearAura.isSpear(mc.player.getMainHandItem())) {
-         if (SpearFix.INSTANCE != null && SpearFix.INSTANCE.isOn() && !SpearFix.INSTANCE.allowAction(mc.player.getMainHandItem())) {
-            return;
-         }
          if (SpearAura.INSTANCE != null && SpearAura.INSTANCE.isOn() && !SpearAura.INSTANCE.shouldAttack(target)) {
             return;
          }
@@ -286,110 +279,4 @@ public class Aura extends Module {
 
          this.animation.to = 1.0;
          this.animation.from = 1.0;
-         mc.getConnection().send(ServerboundInteractPacket.createAttackPacket(target, mc.player.isShiftKeyDown()));
-         mc.player.resetOnlyAttackStrengthTicker();
-         EntityUtil.swingHand(InteractionHand.MAIN_HAND, this.swingMode.getValue());
-         this.tick.reset();
-      }
-   }
-
-   private Vec3 getAttackVec(Entity entity) {
-      return MathUtil.getClosestPointToBox(mc.player.getEyePosition(), entity.getBoundingBox());
-   }
-
-   private boolean shouldYawStep() {
-      return this.whenElytra.getValue() || mc.player.getPose() != Pose.FALL_FLYING && (!ElytraFly.INSTANCE.isOn() || !ElytraFly.INSTANCE.isGliding())
-         ? this.yawStep.getValue() && !Velocity.INSTANCE.noRotation()
-         : false;
-   }
-
-   public boolean faceVector(Vec3 directionVec) {
-      this.directionVec = directionVec;
-      if (!this.shouldYawStep()) {
-         // Wait until the smoothed server rotation is close enough before attacking.
-         return Alien.ROTATION.inFov(directionVec, 5.0F);
-      }
-      return Alien.ROTATION.inFov(directionVec, this.fov.getValueFloat()) || !this.checkFov.getValue();
-   }
-
-   public Entity getTarget(double range) {
-      Entity target = null;
-      double distance = range;
-      double maxHealth = 36.0;
-
-      for (Entity entity : Alien.THREAD.getEntities()) {
-         if (this.isEnemy(entity)) {
-            Vec3 hitVec = this.getAttackVec(entity);
-            if (!(mc.player.getEyePosition().distanceTo(hitVec) > range)
-               && (mc.player.hasLineOfSight(entity) || !(mc.player.getEyePosition().distanceTo(hitVec) > this.wallRange.getValue()))
-               && CombatUtil.isValid(entity)) {
-               if (target == null) {
-                  target = entity;
-                  distance = mc.player.getEyePosition().distanceTo(hitVec);
-                  maxHealth = EntityUtil.getHealth(entity);
-               } else {
-                  if (this.armorLow.getValue() && entity instanceof Player && EntityUtil.isArmorLow((Player)entity, 10)) {
-                     target = entity;
-                     break;
-                  }
-
-                  if (this.targetMode.getValue() == Aura.TargetMode.HEALTH && EntityUtil.getHealth(entity) < maxHealth) {
-                     target = entity;
-                     maxHealth = EntityUtil.getHealth(entity);
-                  } else if (this.targetMode.getValue() == Aura.TargetMode.DISTANCE && mc.player.getEyePosition().distanceTo(hitVec) < distance) {
-                     target = entity;
-                     distance = mc.player.getEyePosition().distanceTo(hitVec);
-                  }
-               }
-            }
-         }
-      }
-
-      return target;
-   }
-
-   private boolean isEnemy(Entity entity) {
-      if (entity instanceof Slime) {
-         return this.Slimes.getValue();
-      } else if (entity instanceof Player) {
-         return this.Players.getValue();
-      } else if (entity instanceof Villager || entity instanceof WanderingTrader) {
-         return this.Villagers.getValue();
-      } else if (entity instanceof Animal) {
-         return this.Animals.getValue();
-      } else {
-         return entity instanceof Mob ? this.Mobs.getValue() : false;
-      }
-   }
-
-   public static enum Cooldown {
-      Vanilla,
-      Delay;
-   }
-
-   public static enum Mode {
-      Mace,
-      Axe,
-      Sword;
-   }
-
-   public static enum Page {
-      General,
-      Rotate,
-      Target,
-      Render;
-   }
-
-   public static enum TargetESP {
-      Fill,
-      Box,
-      Jello,
-      ThunderHack,
-      None;
-   }
-
-   private static enum TargetMode {
-      DISTANCE,
-      HEALTH;
-   }
-}
+         mc.
