@@ -10,6 +10,7 @@ public class RotationEvent {
    private float pitch;
    private boolean rotation;
    private float speed;
+   private boolean smooth;
 
    private RotationEvent() {
    }
@@ -21,6 +22,7 @@ public class RotationEvent {
       instance.pitch = 0.0F;
       instance.rotation = false;
       instance.speed = 0.0F;
+      instance.smooth = false;
       return instance;
    }
 
@@ -47,15 +49,31 @@ public class RotationEvent {
    public void setTarget(Vec3 target, float speed, float priority) {
       if (priority >= this.priority) {
          this.rotation = false;
+         this.smooth = false;
          this.priority = priority;
          this.target = target;
          this.speed = speed;
       }
    }
 
+   public void setSmoothTarget(Vec3 target, float factor, float priority) {
+      if (priority >= this.priority) {
+         this.rotation = false;
+         this.smooth = true;
+         this.priority = priority;
+         this.target = target;
+         this.speed = factor;
+      }
+   }
+
+   public boolean isSmooth() {
+      return this.smooth;
+   }
+
    public void setRotation(float yaw, float pitch, float speed, float priority) {
       if (priority >= this.priority) {
          this.rotation = true;
+         this.smooth = false;
          this.priority = priority;
          this.yaw = yaw;
          this.pitch = pitch;
